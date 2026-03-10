@@ -30,7 +30,8 @@ export const response: MicroTransform<ResponseContext> = {
 
     const responseMap = new Map();
     responseMap.set('numFound', total.get('value'));
-    responseMap.set('start', 0);
+    const startParam = ctx.requestParams.get('start');
+    responseMap.set('start', startParam !== null ? parseInt(startParam, 10) || 0 : 0);
     responseMap.set('numFoundExact', true);
     responseMap.set('docs', docs);
     ctx.responseBody.set('response', responseMap);

@@ -11,6 +11,9 @@ import type { RequestContext, ResponseContext } from './context';
 
 import * as selectUri from './features/select-uri';
 import * as queryQ from './features/query-q';
+import * as pagination from './features/pagination';
+import * as sort from './features/sort';
+import * as cursorMark from './features/cursor-mark';
 import * as hitsToDocs from './features/hits-to-docs';
 import * as responseHeader from './features/response-header';
 
@@ -20,6 +23,9 @@ export const requestRegistry: TransformRegistry<RequestContext> = {
     select: [
       selectUri.request, // URI rewrite — must be first
       queryQ.request, // q=... → query DSL
+      pagination.request, // start/rows → from/size
+      sort.request, // sort=... → sort body
+      cursorMark.request, // cursorMark → search_after
     ],
   },
 };
@@ -28,7 +34,9 @@ export const responseRegistry: TransformRegistry<ResponseContext> = {
   global: [],
   byEndpoint: {
     select: [
+      cursorMark.responsePre, // capture sort values BEFORE hits are deleted
       hitsToDocs.response, // hits.hits → response.docs
+      cursorMark.responsePost, // encode nextCursorMark AFTER docs are built
       responseHeader.response, // synthesize responseHeader
     ],
   },
