@@ -849,4 +849,217 @@ export const testCases: TestCase[] = [
       },
     },
   }),
+
+  // --- Highlighting (hl) tests ---
+
+  solrTest('hl-basic', {
+    documents: [
+      { id: '1', title: 'test document', content: 'hello world of searching' },
+      { id: '2', title: 'another doc', content: 'goodbye world of indexing' },
+    ],
+    requestPath: '/solr/testcollection/select?q=hello&wt=json&hl=true&hl.fl=content',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.highlighting', rule: 'expect-match', reason: 'Highlighting block should be present' },
+    ],
+  }),
+
+  solrTest('hl-multiple-fields', {
+    documents: [
+      { id: '1', title: 'search engine', content: 'search is fundamental' },
+      { id: '2', title: 'database system', content: 'search in databases' },
+    ],
+    requestPath: '/solr/testcollection/select?q=search&wt=json&hl=true&hl.fl=title,content',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.highlighting', rule: 'expect-match', reason: 'Multiple fields highlighted' },
+    ],
+  }),
+
+  solrTest('hl-custom-tags', {
+    documents: [
+      { id: '1', title: 'highlighted text', content: 'this is a highlighted test' },
+    ],
+    requestPath: '/solr/testcollection/select?q=highlighted&wt=json&hl=true&hl.fl=content&hl.tag.pre=%3Cb%3E&hl.tag.post=%3C/b%3E',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.highlighting.1.content[0]', rule: 'expect-match', reason: 'Should use <b> tags' },
+    ],
+  }),
+
+  solrTest('hl-snippets-count', {
+    documents: [
+      {
+        id: '1',
+        title: 'test',
+        content: 'First paragraph about search. Second paragraph also about search. Third mentions search too.',
+      },
+    ],
+    requestPath: '/solr/testcollection/select?q=search&wt=json&hl=true&hl.fl=content&hl.snippets=3',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.highlighting.1.content', rule: 'expect-match', reason: 'Should have up to 3 snippets' },
+    ],
+  }),
+
+  solrTest('hl-require-field-match-true', {
+    documents: [
+      { id: '1', title: 'search engine', content: 'this document contains the word search' },
+    ],
+    requestPath: '/solr/testcollection/select?q=title:search&wt=json&hl=true&hl.fl=title,content&hl.requireFieldMatch=true',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.highlighting.1.title', rule: 'expect-match', reason: 'Title highlighted (query targeted title)' },
+    ],
+  }),
+
+  solrTest('hl-require-field-match-false-default', {
+    documents: [
+      { id: '1', title: 'search engine', content: 'this content also has search' },
+    ],
+    requestPath: '/solr/testcollection/select?q=title:search&wt=json&hl=true&hl.fl=title,content',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.highlighting.1.title', rule: 'expect-match', reason: 'Title highlighted' },
+      { path: '$.highlighting.1.content', rule: 'expect-match', reason: 'Content also highlighted (requireFieldMatch defaults false)' },
+    ],
+  }),
+
+  solrTest('hl-encoder-html', {
+    documents: [
+      { id: '1', title: 'test', content: 'search for special chars & more' },
+    ],
+    requestPath: '/solr/testcollection/select?q=search&wt=json&hl=true&hl.fl=content&hl.encoder=html',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.highlighting.1.content', rule: 'expect-match', reason: 'HTML-encoded highlight content' },
+    ],
+  }),
+
+  solrTest('hl-disabled', {
+    documents: [
+      { id: '1', title: 'test', content: 'hello world' },
+    ],
+    requestPath: '/solr/testcollection/select?q=hello&wt=json&hl=false',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+  }),
+
+  solrTest('hl-highlight-query', {
+    documents: [
+      { id: '1', title: 'search engine', content: 'fast search with opensearch engine' },
+      { id: '2', title: 'database', content: 'fast database queries' },
+    ],
+    requestPath: '/solr/testcollection/select?q=fast&wt=json&hl=true&hl.fl=content&hl.q=opensearch',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.highlighting.1.content', rule: 'expect-match', reason: 'Doc 1 highlights opensearch from hl.q, not fast from q' },
+    ],
+  }),
 ];
