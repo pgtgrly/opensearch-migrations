@@ -631,4 +631,222 @@ export const testCases: TestCase[] = [
       properties: { status: { type: 'keyword' } },
     },
   }),
+
+  // --- Field List (fl) tests ---
+
+  solrTest('fl-specific-fields', {
+    documents: [
+      { id: '1', title: 'test doc', price: 10, content: 'hello world' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&fl=id,title',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        price: { type: 'pint' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        price: { type: 'integer' },
+        content: { type: 'text' },
+      },
+    },
+  }),
+
+  solrTest('fl-wildcard-all-fields', {
+    documents: [
+      { id: '1', title: 'test doc', price: 10 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&fl=*',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        price: { type: 'pint' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        price: { type: 'integer' },
+      },
+    },
+  }),
+
+  solrTest('fl-with-score', {
+    documents: [
+      { id: '1', title: 'test doc', price: 10 },
+      { id: '2', title: 'another doc', price: 20 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&fl=id,title,score',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        price: { type: 'pint' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        price: { type: 'integer' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'loose-type', reason: 'Score precision may differ between Solr and OpenSearch' },
+    ],
+  }),
+
+  solrTest('fl-wildcard-with-score', {
+    documents: [
+      { id: '1', title: 'test doc', price: 10 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&fl=*,score',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        price: { type: 'pint' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        price: { type: 'integer' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'loose-type', reason: 'Score precision may differ between Solr and OpenSearch' },
+    ],
+  }),
+
+  solrTest('fl-score-only', {
+    documents: [
+      { id: '1', title: 'test doc', price: 10 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&fl=score',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        price: { type: 'pint' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        price: { type: 'integer' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'loose-type', reason: 'Score precision may differ between Solr and OpenSearch' },
+    ],
+  }),
+
+  solrTest('fl-id-only', {
+    documents: [
+      { id: '1', title: 'test doc', price: 10, content: 'hello' },
+      { id: '2', title: 'other doc', price: 20, content: 'world' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&fl=id',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        price: { type: 'pint' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        price: { type: 'integer' },
+        content: { type: 'text' },
+      },
+    },
+  }),
+
+  solrTest('fl-multiple-params', {
+    documents: [
+      { id: '1', title: 'test doc', price: 10, content: 'hello' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&fl=id&fl=title&fl=price',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        price: { type: 'pint' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        price: { type: 'integer' },
+        content: { type: 'text' },
+      },
+    },
+  }),
+
+  solrTest('fl-space-delimited', {
+    documents: [
+      { id: '1', title: 'test doc', price: 10, content: 'hello' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&fl=id+title+price',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        price: { type: 'pint' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        price: { type: 'integer' },
+        content: { type: 'text' },
+      },
+    },
+  }),
+
+  solrTest('fl-empty-value', {
+    documents: [
+      { id: '1', title: 'test doc', price: 10 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&fl=',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        price: { type: 'pint' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        price: { type: 'integer' },
+      },
+    },
+  }),
+
+  solrTest('fl-specific-fields-multiple-docs', {
+    documents: [
+      { id: '1', title: 'alpha', price: 1, content: 'aaa' },
+      { id: '2', title: 'beta', price: 2, content: 'bbb' },
+      { id: '3', title: 'gamma', price: 3, content: 'ccc' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&fl=id,price',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        price: { type: 'pint' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        price: { type: 'integer' },
+        content: { type: 'text' },
+      },
+    },
+  }),
 ];

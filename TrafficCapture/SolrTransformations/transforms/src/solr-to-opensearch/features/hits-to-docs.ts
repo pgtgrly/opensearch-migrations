@@ -20,8 +20,8 @@ export const response: MicroTransform<ResponseContext> = {
       const doc = new Map();
       for (const key of source.keys()) {
         const value = source.get(key);
-        // Solr wraps multi-valued field values in arrays; id is single-valued
-        doc.set(key, key === 'id' || Array.isArray(value) ? value : [value]);
+        // Solr wraps multi-valued field values in arrays; id and score are single-valued
+        doc.set(key, key === 'id' || key === 'score' || Array.isArray(value) ? value : [value]);
       }
       // Solr adds _version_ (optimistic concurrency) to every doc
       doc.set('_version_', hit.has('_version') ? hit.get('_version') : 0);
