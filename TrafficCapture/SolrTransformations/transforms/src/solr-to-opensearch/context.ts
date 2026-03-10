@@ -24,6 +24,95 @@ export interface JavaMap {
   size: number;
 }
 
+/**
+ * QueryBuilder — accumulates query clauses from multiple transforms,
+ * then builds the final OpenSearch query structure.
+ *
+ * Transforms contribute clauses via setMainQuery/addFilter/addBoost/addMustNot.
+ * The query-composer transform calls build() to assemble the final query.
+ *
+ * When only a mainQuery is set (no filters/boosts/mustNots), build() returns
+ * the mainQuery directly — no unnecessary bool wrapper. This preserves existing
+ * behavior for simple queries like q=*:*.
+ */
+export class QueryBuilder {
+  private mainQuery: JavaMap | null = null;
+  private filters: JavaMap[] = [];
+  private boosts: JavaMap[] = [];
+  private mustNots: JavaMap[] = [];
+
+  /** Set the primary scored query. Replaces any previous main query. */
+  setMainQuery(query: JavaMap): void {
+    this.mainQuery = query;
+  }
+
+  /** Get the current main query (for transforms that need to inspect it). */
+  getMainQuery(): JavaMap | null {
+    return this.mainQuery;
+  }
+
+  /** Add a non-scoring filter clause (from fq). */
+  addFilter(clause: JavaMap): void {
+    this.filters.push(clause);
+  }
+
+  /** Add a scoring boost clause (from bq in eDisMax). */
+  addBoost(clause: JavaMap): void {
+    this.boosts.push(clause);
+  }
+
+  /** Add a must-not clause (from negative fq). */
+  addMustNot(clause: JavaMap): void {
+    this.mustNots.push(clause);
+  }
+
+  /** Returns true if any clauses beyond mainQuery have been added. */
+  private needsBoolWrapper(): boolean {
+    return this.filters.length > 0
+      || this.boosts.length > 0
+      || this.mustNots.length > 0;
+  }
+
+  /**
+   * Build the final OpenSearch query.
+   *
+   * Returns the minimal structure:
+   * - Nothing set → { match_all: {} }
+   * - mainQuery only → mainQuery directly (no bool wrapper)
+   * - mainQuery + clauses → { bool: { must: [main], filter/should/must_not } }
+   * - No mainQuery, only clauses → { bool: { filter/should/must_not } }
+   */
+  build(): JavaMap {
+    if (this.mainQuery === null && !this.needsBoolWrapper()) {
+      return new Map([['match_all', new Map()]]);
+    }
+
+    if (this.mainQuery !== null && !this.needsBoolWrapper()) {
+      return this.mainQuery;
+    }
+
+    const boolMap: Map<string, any> = new Map();
+
+    if (this.mainQuery !== null) {
+      boolMap.set('must', [this.mainQuery]);
+    }
+
+    if (this.filters.length > 0) {
+      boolMap.set('filter', [...this.filters]);
+    }
+
+    if (this.boosts.length > 0) {
+      boolMap.set('should', [...this.boosts]);
+    }
+
+    if (this.mustNots.length > 0) {
+      boolMap.set('must_not', [...this.mustNots]);
+    }
+
+    return new Map([['bool', boolMap]]);
+  }
+}
+
 /** Parsed once from the raw request. Shared across all request micro-transforms. */
 export interface RequestContext {
   msg: JavaMap;
@@ -32,6 +121,8 @@ export interface RequestContext {
   params: URLSearchParams;
   /** The request body as a Java Map — use .get()/.set() for access. */
   body: JavaMap;
+  /** Accumulates query clauses from multiple transforms. */
+  queryBuilder: QueryBuilder;
 }
 
 /** Parsed once from the bundled {request, response}. Shared across all response micro-transforms. */
@@ -82,6 +173,7 @@ export function buildRequestContext(msg: JavaMap): RequestContext {
     collection: /\/solr\/([^/]+)\//.exec(uri)?.[1],
     params: parseParams(uri),
     body: getBodyMap(msg.get('payload')),
+    queryBuilder: new QueryBuilder(),
   };
 }
 

@@ -11,6 +11,7 @@ import type { RequestContext, ResponseContext } from './context';
 
 import * as selectUri from './features/select-uri';
 import * as queryQ from './features/query-q';
+import * as queryComposer from './features/query-composer';
 import * as pagination from './features/pagination';
 import * as sort from './features/sort';
 import * as cursorMark from './features/cursor-mark';
@@ -22,7 +23,8 @@ export const requestRegistry: TransformRegistry<RequestContext> = {
   byEndpoint: {
     select: [
       selectUri.request, // URI rewrite — must be first
-      queryQ.request, // q=... → query DSL
+      queryQ.request, // q=... → queryBuilder.setMainQuery()
+      queryComposer.request, // queryBuilder.build() → body.query
       pagination.request, // start/rows → from/size
       sort.request, // sort=... → sort body
       cursorMark.request, // cursorMark → search_after
