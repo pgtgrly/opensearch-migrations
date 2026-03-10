@@ -1062,4 +1062,378 @@ export const testCases: TestCase[] = [
       { path: '$.highlighting.1.content', rule: 'expect-match', reason: 'Doc 1 highlights opensearch from hl.q, not fast from q' },
     ],
   }),
+
+  // ==================== Faceting Tests ====================
+
+  solrTest('facet-field-basic', {
+    documents: [
+      { id: '1', category: 'electronics', price: 100 },
+      { id: '2', category: 'books', price: 20 },
+      { id: '3', category: 'electronics', price: 200 },
+      { id: '4', category: 'books', price: 30 },
+      { id: '5', category: 'clothing', price: 50 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category',
+    solrSchema: {
+      fields: { category: { type: 'string' }, price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' }, price: { type: 'integer' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-field-multiple', {
+    documents: [
+      { id: '1', category: 'electronics', brand: 'Sony', price: 100 },
+      { id: '2', category: 'books', brand: 'Penguin', price: 20 },
+      { id: '3', category: 'electronics', brand: 'Samsung', price: 200 },
+      { id: '4', category: 'books', brand: 'Penguin', price: 30 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.field=brand',
+    solrSchema: {
+      fields: { category: { type: 'string' }, brand: { type: 'string' }, price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' }, brand: { type: 'keyword' }, price: { type: 'integer' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-field-limit-offset', {
+    documents: [
+      { id: '1', category: 'a' }, { id: '2', category: 'b' },
+      { id: '3', category: 'c' }, { id: '4', category: 'd' },
+      { id: '5', category: 'a' }, { id: '6', category: 'b' },
+      { id: '7', category: 'a' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.limit=2&facet.offset=1',
+    solrSchema: {
+      fields: { category: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-field-per-field-override', {
+    documents: [
+      { id: '1', category: 'electronics', brand: 'Sony' },
+      { id: '2', category: 'books', brand: 'Penguin' },
+      { id: '3', category: 'electronics', brand: 'Samsung' },
+      { id: '4', category: 'clothing', brand: 'Nike' },
+      { id: '5', category: 'electronics', brand: 'Sony' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.field=brand&facet.limit=10&f.category.facet.limit=2&f.brand.facet.sort=index',
+    solrSchema: {
+      fields: { category: { type: 'string' }, brand: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' }, brand: { type: 'keyword' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-field-mincount', {
+    documents: [
+      { id: '1', category: 'electronics' },
+      { id: '2', category: 'electronics' },
+      { id: '3', category: 'electronics' },
+      { id: '4', category: 'books' },
+      { id: '5', category: 'clothing' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.mincount=2',
+    solrSchema: {
+      fields: { category: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-field-prefix', {
+    documents: [
+      { id: '1', category: 'electronics' },
+      { id: '2', category: 'electrical' },
+      { id: '3', category: 'books' },
+      { id: '4', category: 'clothing' },
+      { id: '5', category: 'electronics' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.prefix=elec',
+    solrSchema: {
+      fields: { category: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-field-sort-index', {
+    documents: [
+      { id: '1', category: 'zebra' },
+      { id: '2', category: 'apple' },
+      { id: '3', category: 'mango' },
+      { id: '4', category: 'apple' },
+      { id: '5', category: 'banana' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.sort=index',
+    solrSchema: {
+      fields: { category: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-field-missing', {
+    documents: [
+      { id: '1', category: 'electronics', price: 100 },
+      { id: '2', category: 'books', price: 20 },
+      { id: '3', price: 50 },
+      { id: '4', price: 75 },
+      { id: '5', category: 'electronics', price: 200 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.missing=true',
+    solrSchema: {
+      fields: { category: { type: 'string' }, price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' }, price: { type: 'integer' } },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.facet_counts.facet_fields.category', rule: 'expect-diff', reason: 'Missing value representation may differ' },
+    ],
+  }),
+
+  solrTest('facet-field-exists', {
+    documents: [
+      { id: '1', category: 'electronics' },
+      { id: '2', category: 'electronics' },
+      { id: '3', category: 'electronics' },
+      { id: '4', category: 'books' },
+      { id: '5', category: 'clothing' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.exists=true',
+    solrSchema: {
+      fields: { category: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-field-exclude-terms', {
+    documents: [
+      { id: '1', category: 'electronics' },
+      { id: '2', category: 'books' },
+      { id: '3', category: 'electronics' },
+      { id: '4', category: 'clothing' },
+      { id: '5', category: 'books' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.excludeTerms=books,clothing',
+    solrSchema: {
+      fields: { category: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-field-unlimited-default-sort', {
+    documents: [
+      { id: '1', category: 'cherry' },
+      { id: '2', category: 'cherry' },
+      { id: '3', category: 'cherry' },
+      { id: '4', category: 'banana' },
+      { id: '5', category: 'banana' },
+      { id: '6', category: 'apple' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.limit=-1',
+    solrSchema: {
+      fields: { category: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-range-basic', {
+    documents: [
+      { id: '1', price: 50 },
+      { id: '2', price: 150 },
+      { id: '3', price: 250 },
+      { id: '4', price: 350 },
+      { id: '5', price: 450 },
+      { id: '6', price: 550 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.range=price&facet.range.start=0&facet.range.end=600&facet.range.gap=100',
+    solrSchema: {
+      fields: { price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { price: { type: 'integer' } },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.facet_counts.facet_ranges', rule: 'expect-diff', reason: 'Range format differences in key types' },
+    ],
+  }),
+
+  solrTest('facet-range-other', {
+    documents: [
+      { id: '1', price: 5 },
+      { id: '2', price: 50 },
+      { id: '3', price: 150 },
+      { id: '4', price: 250 },
+      { id: '5', price: 1500 },
+      { id: '6', price: 2000 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.range=price&facet.range.start=10&facet.range.end=1000&facet.range.gap=100&facet.range.other=all',
+    solrSchema: {
+      fields: { price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { price: { type: 'integer' } },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.facet_counts.facet_ranges', rule: 'expect-diff', reason: 'Range format differences' },
+    ],
+  }),
+
+  solrTest('facet-range-hardend', {
+    documents: [
+      { id: '1', price: 50 },
+      { id: '2', price: 150 },
+      { id: '3', price: 250 },
+      { id: '4', price: 350 },
+      { id: '5', price: 450 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.range=price&facet.range.start=0&facet.range.end=350&facet.range.gap=200&facet.range.hardend=true',
+    solrSchema: {
+      fields: { price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { price: { type: 'integer' } },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.facet_counts.facet_ranges', rule: 'expect-diff', reason: 'Range format differences' },
+    ],
+  }),
+
+  solrTest('facet-query-basic', {
+    documents: [
+      { id: '1', category: 'electronics', price: 50 },
+      { id: '2', category: 'books', price: 150 },
+      { id: '3', category: 'electronics', price: 250 },
+      { id: '4', category: 'books', price: 350 },
+      { id: '5', category: 'clothing', price: 450 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.query=price:[0 TO 100]&facet.query=price:[100 TO 300]&facet.query=price:[300 TO *]',
+    solrSchema: {
+      fields: { category: { type: 'string' }, price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' }, price: { type: 'integer' } },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.facet_counts.facet_queries', rule: 'expect-diff', reason: 'Query key format may differ' },
+    ],
+  }),
+
+  solrTest('facet-combined', {
+    documents: [
+      { id: '1', category: 'electronics', price: 100 },
+      { id: '2', category: 'books', price: 20 },
+      { id: '3', category: 'electronics', price: 200 },
+      { id: '4', category: 'books', price: 30 },
+      { id: '5', category: 'clothing', price: 50 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.field=category&facet.range=price&facet.range.start=0&facet.range.end=300&facet.range.gap=100&facet.query=category:electronics',
+    solrSchema: {
+      fields: { category: { type: 'string' }, price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' }, price: { type: 'integer' } },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.facet_counts.facet_ranges', rule: 'expect-diff', reason: 'Range format differences' },
+      { path: '$.facet_counts.facet_queries', rule: 'expect-diff', reason: 'Query key format may differ' },
+    ],
+  }),
+
+  solrTest('facet-rows-zero', {
+    documents: [
+      { id: '1', category: 'electronics', price: 100 },
+      { id: '2', category: 'books', price: 20 },
+      { id: '3', category: 'electronics', price: 200 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&rows=0&facet=true&facet.field=category',
+    solrSchema: {
+      fields: { category: { type: 'string' }, price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' }, price: { type: 'integer' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-disabled', {
+    documents: [
+      { id: '1', category: 'electronics', price: 100 },
+      { id: '2', category: 'books', price: 20 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=false&facet.field=category',
+    solrSchema: {
+      fields: { category: { type: 'string' }, price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' }, price: { type: 'integer' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
+
+  solrTest('facet-only-queries', {
+    documents: [
+      { id: '1', status: 'active', price: 50 },
+      { id: '2', status: 'inactive', price: 150 },
+      { id: '3', status: 'active', price: 250 },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:*&wt=json&facet=true&facet.query=status:active&facet.query=status:inactive',
+    solrSchema: {
+      fields: { status: { type: 'string' }, price: { type: 'pint' } },
+    },
+    opensearchMapping: {
+      properties: { status: { type: 'keyword' }, price: { type: 'integer' } },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.facet_counts.facet_queries', rule: 'expect-diff', reason: 'Query key format may differ' },
+    ],
+  }),
+
+  solrTest('facet-empty-results', {
+    documents: [
+      { id: '1', category: 'electronics' },
+    ],
+    requestPath: '/solr/testcollection/select?q=title:nonexistent&wt=json&facet=true&facet.field=category',
+    solrSchema: {
+      fields: { category: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { category: { type: 'keyword' } },
+    },
+    assertionRules: [...SOLR_INTERNAL_RULES],
+  }),
 ];

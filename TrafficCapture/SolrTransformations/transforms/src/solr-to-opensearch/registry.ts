@@ -18,6 +18,7 @@ import * as sort from './features/sort';
 import * as fieldList from './features/field-list';
 import * as highlighting from './features/highlighting';
 import * as cursorMark from './features/cursor-mark';
+import * as faceting from './features/faceting';
 import * as hitsToDocs from './features/hits-to-docs';
 import * as responseHeader from './features/response-header';
 
@@ -33,6 +34,7 @@ export const requestRegistry: TransformRegistry<RequestContext> = {
       sort.request, // sort=... → sort body
       fieldList.request, // fl=... → _source filtering
       highlighting.request, // hl.*=... → highlight body
+      faceting.request, // facet.*=... → aggs body
       cursorMark.request, // cursorMark → search_after
     ],
   },
@@ -47,6 +49,7 @@ export const responseRegistry: TransformRegistry<ResponseContext> = {
       highlighting.responsePre, // extract highlights BEFORE hits are deleted
       hitsToDocs.response, // hits.hits → response.docs
       cursorMark.responsePost, // encode nextCursorMark AFTER docs are built
+      faceting.response, // aggregations → facet_counts
       responseHeader.response, // synthesize responseHeader
     ],
   },
