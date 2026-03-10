@@ -346,4 +346,289 @@ export const testCases: TestCase[] = [
       properties: { title: { type: 'text' } },
     },
   }),
+
+  // --- Boolean Operators, Ranges, q.op, df tests ---
+
+  solrTest('boolean-and-operator', {
+    documents: [
+      { id: '1', title: 'laptop', brand: 'dell' },
+      { id: '2', title: 'laptop', brand: 'apple' },
+      { id: '3', title: 'phone', brand: 'dell' },
+    ],
+    requestPath: '/solr/testcollection/select?q=title:laptop AND brand:dell&wt=json',
+    solrSchema: {
+      fields: {
+        title: { type: 'string' },
+        brand: { type: 'string' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'keyword' },
+        brand: { type: 'keyword' },
+      },
+    },
+  }),
+
+  solrTest('boolean-or-operator', {
+    documents: [
+      { id: '1', title: 'active item', status: 'active' },
+      { id: '2', title: 'pending item', status: 'pending' },
+      { id: '3', title: 'deleted item', status: 'deleted' },
+    ],
+    requestPath: '/solr/testcollection/select?q=status:active OR status:pending&wt=json',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        status: { type: 'string' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        status: { type: 'keyword' },
+      },
+    },
+  }),
+
+  solrTest('boolean-not-operator', {
+    documents: [
+      { id: '1', title: 'laptop', brand: 'dell' },
+      { id: '2', title: 'laptop', brand: 'apple' },
+      { id: '3', title: 'phone', brand: 'samsung' },
+    ],
+    requestPath: '/solr/testcollection/select?q=title:laptop NOT brand:apple&wt=json',
+    solrSchema: {
+      fields: {
+        title: { type: 'string' },
+        brand: { type: 'string' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'keyword' },
+        brand: { type: 'keyword' },
+      },
+    },
+  }),
+
+  solrTest('boolean-negation-prefix', {
+    documents: [
+      { id: '1', title: 'active item', status: 'active' },
+      { id: '2', title: 'deleted item', status: 'deleted' },
+      { id: '3', title: 'pending item', status: 'pending' },
+    ],
+    requestPath: '/solr/testcollection/select?q=*:* -status:deleted&wt=json',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        status: { type: 'string' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        status: { type: 'keyword' },
+      },
+    },
+  }),
+
+  solrTest('boolean-grouping', {
+    documents: [
+      { id: '1', title: 'laptop', price: 200 },
+      { id: '2', title: 'notebook', price: 300 },
+      { id: '3', title: 'laptop', price: 600 },
+      { id: '4', title: 'phone', price: 200 },
+    ],
+    requestPath: '/solr/testcollection/select?q=(title:laptop OR title:notebook) AND price:[100 TO 500]&wt=json',
+    solrSchema: {
+      fields: {
+        title: { type: 'string' },
+        price: { type: 'pint' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'keyword' },
+        price: { type: 'integer' },
+      },
+    },
+  }),
+
+  solrTest('boolean-range-query', {
+    documents: [
+      { id: '1', title: 'cheap', price: 50 },
+      { id: '2', title: 'mid', price: 200 },
+      { id: '3', title: 'expensive', price: 600 },
+    ],
+    requestPath: '/solr/testcollection/select?q=price:[100 TO 500]&wt=json',
+    solrSchema: {
+      fields: {
+        title: { type: 'string' },
+        price: { type: 'pint' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'keyword' },
+        price: { type: 'integer' },
+      },
+    },
+  }),
+
+  solrTest('boolean-exclusive-range', {
+    documents: [
+      { id: '1', title: 'cheap', price: 100 },
+      { id: '2', title: 'mid', price: 200 },
+      { id: '3', title: 'expensive', price: 500 },
+    ],
+    requestPath: '/solr/testcollection/select?q=price:{100 TO 500}&wt=json',
+    solrSchema: {
+      fields: {
+        title: { type: 'string' },
+        price: { type: 'pint' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'keyword' },
+        price: { type: 'integer' },
+      },
+    },
+  }),
+
+  solrTest('boolean-wildcard', {
+    documents: [
+      { id: '1', title: 'laptop' },
+      { id: '2', title: 'lamppost' },
+      { id: '3', title: 'phone' },
+    ],
+    requestPath: '/solr/testcollection/select?q=title:lapt*&wt=json',
+    solrSchema: {
+      fields: { title: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { title: { type: 'keyword' } },
+    },
+  }),
+
+  solrTest('boolean-field-grouping', {
+    documents: [
+      { id: '1', status: 'active' },
+      { id: '2', status: 'pending' },
+      { id: '3', status: 'deleted' },
+    ],
+    requestPath: '/solr/testcollection/select?q=status:(active OR pending)&wt=json',
+    solrSchema: {
+      fields: { status: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { status: { type: 'keyword' } },
+    },
+  }),
+
+  solrTest('boolean-mixed-operators', {
+    documents: [
+      { id: '1', title: 'laptop', brand: 'dell', status: 'active' },
+      { id: '2', title: 'laptop', brand: 'apple', status: 'active' },
+      { id: '3', title: 'laptop', brand: 'dell', status: 'deleted' },
+      { id: '4', title: 'phone', brand: 'dell', status: 'active' },
+    ],
+    requestPath: '/solr/testcollection/select?q=title:laptop AND brand:dell AND NOT status:deleted&wt=json',
+    solrSchema: {
+      fields: {
+        title: { type: 'string' },
+        brand: { type: 'string' },
+        status: { type: 'string' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'keyword' },
+        brand: { type: 'keyword' },
+        status: { type: 'keyword' },
+      },
+    },
+  }),
+
+  solrTest('boolean-default-operator-and', {
+    documents: [
+      { id: '1', title: 'laptop dell computer' },
+      { id: '2', title: 'laptop apple computer' },
+      { id: '3', title: 'dell desktop computer' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop dell&q.op=AND&df=title&wt=json',
+    solrSchema: {
+      fields: { title: { type: 'text_general' } },
+    },
+    opensearchMapping: {
+      properties: { title: { type: 'text' } },
+    },
+  }),
+
+  solrTest('boolean-default-operator-or-explicit', {
+    documents: [
+      { id: '1', title: 'laptop computer' },
+      { id: '2', title: 'dell desktop' },
+      { id: '3', title: 'phone mobile' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop dell&q.op=OR&df=title&wt=json',
+    solrSchema: {
+      fields: { title: { type: 'text_general' } },
+    },
+    opensearchMapping: {
+      properties: { title: { type: 'text' } },
+    },
+  }),
+
+  solrTest('boolean-default-field', {
+    documents: [
+      { id: '1', title: 'laptop', brand: 'dell' },
+      { id: '2', title: 'phone', brand: 'apple' },
+      { id: '3', title: 'desktop', brand: 'hp' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop&df=title&wt=json',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        brand: { type: 'string' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        brand: { type: 'keyword' },
+      },
+    },
+  }),
+
+  solrTest('boolean-qop-with-explicit-operators', {
+    documents: [
+      { id: '1', title: 'laptop dell device' },
+      { id: '2', title: 'laptop computer' },
+      { id: '3', title: 'dell server' },
+      { id: '4', title: 'phone mobile' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop OR dell&q.op=AND&df=title&wt=json',
+    solrSchema: {
+      fields: { title: { type: 'text_general' } },
+    },
+    opensearchMapping: {
+      properties: { title: { type: 'text' } },
+    },
+  }),
+
+  solrTest('boolean-simple-field-value', {
+    documents: [
+      { id: '1', status: 'active' },
+      { id: '2', status: 'deleted' },
+    ],
+    requestPath: '/solr/testcollection/select?q=status:active&wt=json',
+    solrSchema: {
+      fields: { status: { type: 'string' } },
+    },
+    opensearchMapping: {
+      properties: { status: { type: 'keyword' } },
+    },
+  }),
 ];
