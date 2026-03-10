@@ -27,7 +27,7 @@ export const requestRegistry: TransformRegistry<RequestContext> = {
   byEndpoint: {
     select: [
       selectUri.request, // URI rewrite — must be first
-      queryQ.request, // q=... → queryBuilder.setMainQuery()
+      queryQ.request, // q=... → queryBuilder (dispatches lucene/dismax/edismax)
       filterQuery.request, // fq=... → queryBuilder.addFilter()
       queryComposer.request, // queryBuilder.build() → body.query
       pagination.request, // start/rows → from/size

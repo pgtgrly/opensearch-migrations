@@ -1436,4 +1436,468 @@ export const testCases: TestCase[] = [
     },
     assertionRules: [...SOLR_INTERNAL_RULES],
   }),
+
+  // ─── defType / DisMax / eDisMax ──────────────────────────────────────
+
+  solrTest('dismax-basic-qf', {
+    documents: [
+      { id: '1', title: 'laptop computer', content: 'fast processor' },
+      { id: '2', title: 'desktop machine', content: 'laptop alternative' },
+      { id: '3', title: 'phone tablet', content: 'mobile device' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop&wt=json&defType=dismax&qf=title^2 content^1',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'Score precision differs between Solr and OpenSearch BM25' },
+    ],
+  }),
+
+  solrTest('dismax-mm-percentage', {
+    documents: [
+      { id: '1', title: 'laptop computer desk', content: 'office furniture' },
+      { id: '2', title: 'laptop stand', content: 'computer accessory' },
+      { id: '3', title: 'desktop monitor', content: 'computer display' },
+      { id: '4', title: 'laptop computer', content: 'portable device' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop computer desk&wt=json&defType=dismax&qf=title^2 content^1&mm=75%25',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('dismax-phrase-boost', {
+    documents: [
+      { id: '1', title: 'laptop computer accessories', content: 'buy online' },
+      { id: '2', title: 'computer laptop bag', content: 'travel gear' },
+      { id: '3', title: 'laptop stand for computer', content: 'desk accessory' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop computer&wt=json&defType=dismax&qf=title^1 content^1&pf=title^5&ps=0',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('dismax-phrase-slop', {
+    documents: [
+      { id: '1', title: 'laptop computer', content: 'exact phrase' },
+      { id: '2', title: 'laptop new computer', content: 'one word between' },
+      { id: '3', title: 'laptop very new computer', content: 'two words between' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop computer&wt=json&defType=dismax&qf=title^1&pf=title^10&ps=2',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('dismax-tie-breaker', {
+    documents: [
+      { id: '1', title: 'laptop', content: 'laptop' },
+      { id: '2', title: 'laptop', content: 'desktop' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop&wt=json&defType=dismax&qf=title^1 content^1&tie=0.5',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('dismax-boost-query', {
+    documents: [
+      { id: '1', title: 'laptop', content: 'portable', category: 'electronics' },
+      { id: '2', title: 'laptop', content: 'portable', category: 'furniture' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop&wt=json&defType=dismax&qf=title^1&bq=category:electronics^10',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+        category: { type: 'string' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+        category: { type: 'keyword' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('dismax-multiple-bq', {
+    documents: [
+      { id: '1', title: 'laptop', category: 'electronics', inStock: 'true' },
+      { id: '2', title: 'laptop', category: 'electronics', inStock: 'false' },
+      { id: '3', title: 'laptop', category: 'furniture', inStock: 'true' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop&wt=json&defType=dismax&qf=title^1&bq=category:electronics^10&bq=inStock:true^5',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        category: { type: 'string' },
+        inStock: { type: 'string' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        category: { type: 'keyword' },
+        inStock: { type: 'keyword' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('dismax-qalt-fallback', {
+    documents: [
+      { id: '1', title: 'laptop', content: 'computer' },
+      { id: '2', title: 'desktop', content: 'machine' },
+    ],
+    requestPath: '/solr/testcollection/select?q=&wt=json&defType=dismax&qf=title^1&q.alt=*:*',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+  }),
+
+  solrTest('dismax-no-qf-with-df', {
+    documents: [
+      { id: '1', title: 'laptop computer', content: 'portable device' },
+      { id: '2', title: 'desktop machine', content: 'laptop alternative' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop&wt=json&defType=dismax&df=title',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('edismax-basic', {
+    documents: [
+      { id: '1', title: 'laptop computer', content: 'fast processor' },
+      { id: '2', title: 'desktop machine', content: 'laptop alternative' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop&wt=json&defType=edismax&qf=title^2 content^1&mm=1',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('edismax-pf2-warning', {
+    documents: [
+      { id: '1', title: 'laptop computer desk', content: 'office setup' },
+      { id: '2', title: 'laptop desk computer', content: 'home office' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop computer desk&wt=json&defType=edismax&qf=title^1&pf2=title^3',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'pf2 dropped, scoring differs' },
+    ],
+  }),
+
+  solrTest('edismax-bf-dropped', {
+    documents: [
+      { id: '1', title: 'laptop', content: 'computer', popularity: 100 },
+      { id: '2', title: 'laptop', content: 'computer', popularity: 10 },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop&wt=json&defType=edismax&qf=title^1&bf=log(popularity)',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+        popularity: { type: 'pint' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+        popularity: { type: 'integer' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'bf dropped, scoring differs from Solr' },
+    ],
+  }),
+
+  solrTest('dismax-full-combination', {
+    documents: [
+      { id: '1', title: 'laptop computer desk', content: 'office furniture', category: 'electronics' },
+      { id: '2', title: 'laptop desk', content: 'computer stand', category: 'furniture' },
+      { id: '3', title: 'computer monitor', content: 'display screen', category: 'electronics' },
+      { id: '4', title: 'desk lamp', content: 'office lighting', category: 'furniture' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop computer desk&wt=json&defType=dismax&qf=title^2 content^1&mm=2&pf=title^5&ps=1&tie=0.1&bq=category:electronics^3',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+        category: { type: 'string' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+        category: { type: 'keyword' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('deftype-lucene-unchanged', {
+    documents: [
+      { id: '1', title: 'laptop computer', content: 'portable device' },
+      { id: '2', title: 'desktop machine', content: 'office equipment' },
+    ],
+    requestPath: '/solr/testcollection/select?q=title:laptop&wt=json',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+  }),
+
+  solrTest('deftype-unknown-fallback', {
+    documents: [
+      { id: '1', title: 'laptop', content: 'computer' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop&wt=json&defType=custom_parser',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'Fallback to lucene parser, scoring may differ' },
+    ],
+  }),
+
+  solrTest('dismax-single-term', {
+    documents: [
+      { id: '1', title: 'laptop', content: 'laptop review' },
+      { id: '2', title: 'phone', content: 'laptop specs' },
+      { id: '3', title: 'tablet', content: 'mobile device' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop&wt=json&defType=dismax&qf=title^3 content^1&mm=100%25',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('dismax-empty-q-no-qalt', {
+    documents: [
+      { id: '1', title: 'laptop', content: 'computer' },
+    ],
+    requestPath: '/solr/testcollection/select?q=&wt=json&defType=dismax&qf=title^1',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.numFound', rule: 'expect-diff', reason: 'Solr returns error for empty q without q.alt; shim returns match_none' },
+    ],
+  }),
+
+  solrTest('dismax-qop-and-no-mm', {
+    documents: [
+      { id: '1', title: 'laptop computer fast', content: 'electronics review' },
+      { id: '2', title: 'laptop phone', content: 'mobile device' },
+      { id: '3', title: 'computer desk', content: 'furniture' },
+    ],
+    requestPath: '/solr/testcollection/select?q=laptop computer&wt=json&defType=dismax&qf=title^2 content^1&q.op=AND',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences' },
+    ],
+  }),
+
+  solrTest('dismax-qs-quoted-phrase', {
+    documents: [
+      { id: '1', title: 'laptop computer accessories', content: 'electronics store' },
+      { id: '2', title: 'laptop and a computer', content: 'accessories available' },
+      { id: '3', title: 'laptop phone', content: 'computer tablet accessories' },
+      { id: '4', title: 'desktop monitor', content: 'office supplies accessories' },
+    ],
+    requestPath: '/solr/testcollection/select?q="laptop computer" accessories&wt=json&defType=dismax&qf=title^2 content^1&qs=2',
+    solrSchema: {
+      fields: {
+        title: { type: 'text_general' },
+        content: { type: 'text_general' },
+      },
+    },
+    opensearchMapping: {
+      properties: {
+        title: { type: 'text' },
+        content: { type: 'text' },
+      },
+    },
+    assertionRules: [
+      ...SOLR_INTERNAL_RULES,
+      { path: '$.response.docs[*].score', rule: 'expect-diff', reason: 'BM25 score differences and query_string vs DisMax phrase handling' },
+    ],
+  }),
 ];
